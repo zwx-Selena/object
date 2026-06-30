@@ -1,0 +1,831 @@
+{% extends "base.html" %}
+
+{% block extra_head %}
+<script type="importmap">
+{
+    "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+}
+</script>
+<style>
+.digital-twin-page {
+    min-height: calc(100vh - 60px);
+    background: linear-gradient(135deg, #0a1628 0%, #1a237e 100%);
+    padding: 16px 24px;
+}
+.digital-twin-header {
+    margin-bottom: 12px;
+}
+.digital-twin-header .twin-kicker {
+    font-size: 11px;
+    color: #64b5f6;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    font-weight: 600;
+}
+.digital-twin-header h1 {
+    font-size: 22px;
+    color: #fff;
+    margin: 4px 0 2px 0;
+    font-weight: 600;
+}
+.digital-twin-header p {
+    font-size: 12px;
+    color: rgba(255,255,255,0.6);
+}
+.twin-main-container {
+    display: flex;
+    gap: 20px;
+    height: calc(100vh - 140px);
+    overflow: hidden;
+}
+.twin-3d-container {
+    flex: 1;
+    min-width: 400px;
+    min-height: 300px;
+    background: rgba(0,0,0,0.3);
+    border-radius: 12px;
+    border: 1px solid rgba(100, 181, 246, 0.2);
+    overflow: hidden;
+    position: relative;
+    backdrop-filter: blur(10px);
+}
+.twin-3d-container canvas {
+    display: block;
+}
+.twin-controls-panel {
+    width: 380px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    padding-right: 8px;
+}
+.twin-controls-panel::-webkit-scrollbar {
+    width: 6px;
+}
+.twin-controls-panel::-webkit-scrollbar-track {
+    background: rgba(255,255,255,0.05);
+    border-radius: 3px;
+}
+.twin-controls-panel::-webkit-scrollbar-thumb {
+    background: rgba(100, 181, 246, 0.3);
+    border-radius: 3px;
+}
+.twin-controls-panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 181, 246, 0.5);
+}
+.twin-panel-card {
+    background: rgba(255,255,255,0.05);
+    border-radius: 12px;
+    border: 1px solid rgba(100, 181, 246, 0.2);
+    overflow: hidden;
+    backdrop-filter: blur(10px);
+    flex-shrink: 0;
+}
+.twin-panel-card-header {
+    padding: 12px 14px;
+    background: rgba(100, 181, 246, 0.1);
+    border-bottom: 1px solid rgba(100, 181, 246, 0.2);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+.twin-panel-card-header i {
+    font-size: 16px;
+    color: #64b5f6;
+}
+.twin-panel-card-header h3 {
+    font-size: 14px;
+    color: #fff;
+    font-weight: 600;
+}
+.twin-panel-card-body {
+    padding: 12px 14px;
+    overflow-y: auto;
+}
+.twin-device-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    background: rgba(0,0,0,0.2);
+    border-radius: 6px;
+    border-left: 3px solid transparent;
+}
+.twin-device-item:last-child {
+    margin-bottom: 0;
+}
+.twin-device-item.living-room {
+    border-left-color: #ffd700;
+}
+.twin-device-item.master-bedroom {
+    border-left-color: #ff69b4;
+}
+.twin-device-item.second-bedroom {
+    border-left-color: #9370db;
+}
+.twin-device-item.bathroom {
+    border-left-color: #00ced1;
+}
+.twin-device-info {
+    display: flex;
+    flex-direction: column;
+}
+.twin-device-category {
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.twin-device-name {
+    font-size: 13px;
+    color: #fff;
+    margin-top: 2px;
+}
+.twin-device-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.twin-status-indicator {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    transition: all 0.3s ease;
+}
+.twin-status-indicator.offline {
+    background: #555;
+    box-shadow: none;
+}
+.twin-status-indicator.on {
+    background: #ffd700;
+    box-shadow: 0 0 10px rgba(255, 215, 0, 0.6);
+}
+.twin-status-indicator.off {
+    background: #666;
+}
+.twin-status-indicator.motion-active {
+    background: #00ff00;
+    box-shadow: 0 0 10px rgba(0, 255, 0, 0.6);
+    animation: pulse-green 1.5s infinite;
+}
+.twin-status-indicator.motion-inactive {
+    background: #ff6b6b;
+}
+@keyframes pulse-green {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.3); opacity: 0.7; }
+}
+.twin-status-text {
+    font-size: 12px;
+    color: rgba(255,255,255,0.8);
+}
+.twin-sync-btn {
+    width: 100%;
+    padding: 10px;
+    background: linear-gradient(135deg, #1565c0 0%, #0d47a1 100%);
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.twin-sync-btn:hover {
+    background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(21, 101, 192, 0.4);
+}
+.twin-sync-btn i {
+    font-size: 16px;
+}
+.twin-hint {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.5);
+    font-size: 12px;
+    background: rgba(0,0,0,0.5);
+    padding: 8px 16px;
+    border-radius: 20px;
+    backdrop-filter: blur(5px);
+}
+.twin-room-label {
+    position: absolute;
+    color: rgba(255,255,255,0.8);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    pointer-events: none;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+}
+</style>
+{% end %}
+
+{% block body %}
+<div class="ops-shell">
+    {% include "_topbar.html" %}
+    <div class="admin-workspace">
+        {% include "_sidebar.html" %}
+        <main class="admin-content">
+            <div class="digital-twin-page">
+                <div class="digital-twin-header">
+                    <span class="twin-kicker">DIGITAL TWIN</span>
+                    <h1>2室1厅1卫 · AIOT空间态势</h1>
+                    <p>客厅灯、卧室灯、卫生间人体感应器与设备上报状态实时同步。</p>
+                </div>
+                <div class="twin-main-container">
+                    <div class="twin-3d-container" id="twin-3d-container">
+                        <div class="twin-hint">鼠标左键旋转 | 滚轮缩放 | 右键平移</div>
+                    </div>
+                    <div class="twin-controls-panel">
+                        <div class="twin-panel-card">
+                            <div class="twin-panel-card-header">
+                                <i class="layui-icon layui-icon-light"></i>
+                                <h3>灯光设备状态</h3>
+                            </div>
+                            <div class="twin-panel-card-body">
+                                <div class="twin-device-item living-room">
+                                    <div class="twin-device-info">
+                                        <span class="twin-device-category">客厅</span>
+                                        <span class="twin-device-name">客厅灯</span>
+                                    </div>
+                                    <div class="twin-device-status">
+                                        <span class="twin-status-indicator offline" id="living-room-indicator"></span>
+                                        <span class="twin-status-text" id="living-room-status">离线</span>
+                                    </div>
+                                </div>
+                                <div class="twin-device-item master-bedroom">
+                                    <div class="twin-device-info">
+                                        <span class="twin-device-category">主卧</span>
+                                        <span class="twin-device-name">主卧灯</span>
+                                    </div>
+                                    <div class="twin-device-status">
+                                        <span class="twin-status-indicator offline" id="master-bedroom-indicator"></span>
+                                        <span class="twin-status-text" id="master-bedroom-status">离线</span>
+                                    </div>
+                                </div>
+                                <div class="twin-device-item second-bedroom">
+                                    <div class="twin-device-info">
+                                        <span class="twin-device-category">次卧</span>
+                                        <span class="twin-device-name">次卧灯</span>
+                                    </div>
+                                    <div class="twin-device-status">
+                                        <span class="twin-status-indicator offline" id="second-bedroom-indicator"></span>
+                                        <span class="twin-status-text" id="second-bedroom-status">离线</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="twin-panel-card">
+                            <div class="twin-panel-card-header">
+                                <i class="layui-icon layui-icon-user"></i>
+                                <h3>人体感应状态</h3>
+                            </div>
+                            <div class="twin-panel-card-body">
+                                <div class="twin-device-item bathroom">
+                                    <div class="twin-device-info">
+                                        <span class="twin-device-category">卫生间</span>
+                                        <span class="twin-device-name">人体感应器</span>
+                                    </div>
+                                    <div class="twin-device-status">
+                                        <span class="twin-status-indicator motion-inactive" id="bathroom-motion-indicator"></span>
+                                        <span class="twin-status-text" id="bathroom-motion-status">无人</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="twin-panel-card">
+                            <div class="twin-panel-card-header">
+                                <i class="layui-icon layui-icon-refresh"></i>
+                                <h3>设备同步</h3>
+                            </div>
+                            <div class="twin-panel-card-body" style="padding: 12px;">
+                                <button class="twin-sync-btn" id="twin-sync-btn">
+                                    <i class="layui-icon layui-icon-refresh"></i>
+                                    同步设备状态
+                                </button>
+                            </div>
+                        </div>
+                        <div class="twin-panel-card">
+                            <div class="twin-panel-card-header">
+                                <i class="layui-icon layui-icon-chart"></i>
+                                <h3>设备列表</h3>
+                            </div>
+                            <div class="twin-panel-card-body" id="twin-device-list">
+                                {% if devices %}
+                                {% for device in devices %}
+                                <div class="twin-device-item">
+                                    <div class="twin-device-info">
+                                        <span class="twin-device-category">{{ device['category'] }}</span>
+                                        <span class="twin-device-name">{{ device['device_name'] }}</span>
+                                    </div>
+                                    <div class="twin-device-status">
+                                        <span class="twin-status-indicator {{ 'on' if device['online_status'] == 1 else 'offline' }}"></span>
+                                        <span class="twin-status-text">{{ '在线' if device['online_status'] == 1 else '离线' }}</span>
+                                    </div>
+                                </div>
+                                {% end %}
+                                {% else %}
+                                <div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">暂无设备数据</div>
+                                {% end %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+(function() {
+    var devices = {% raw devices_json %};
+
+    var scene, camera, renderer, controls;
+    var livingRoomLight, masterBedroomLight, secondBedroomLight;
+    var bathroomMotionSensor;
+    var motionPulseTime = 0;
+    var animationId = null;
+
+    function init() {
+        var container = document.getElementById('twin-3d-container');
+        if (!container) {
+            console.error('找不到容器元素');
+            return;
+        }
+
+        var width = container.clientWidth || 800;
+        var height = container.clientHeight || 500;
+
+        console.log('容器尺寸:', width, height);
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a1628);
+        scene.fog = new THREE.Fog(0x0a1628, 15, 40);
+
+        camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
+        camera.position.set(12, 10, 12);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(width, height);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 8;
+        controls.maxDistance = 30;
+        controls.maxPolarAngle = Math.PI / 2.2;
+
+        var ambientLight = new THREE.AmbientLight(0x404060, 0.4);
+        scene.add(ambientLight);
+
+        var mainLight = new THREE.DirectionalLight(0xffffff, 0.5);
+        mainLight.position.set(10, 15, 10);
+        mainLight.castShadow = true;
+        mainLight.shadow.mapSize.width = 2048;
+        mainLight.shadow.mapSize.height = 2048;
+        scene.add(mainLight);
+
+        createHouse();
+
+        window.addEventListener('resize', onWindowResize);
+
+        console.log('Three.js 初始化完成，场景对象数量:', scene.children.length);
+
+        animate();
+    }
+
+    function createHouse() {
+        var wallMaterial = new THREE.MeshPhongMaterial({
+            color: 0x1a237e,
+            transparent: true,
+            opacity: 0.3,
+            side: THREE.DoubleSide
+        });
+
+        var floorMaterial = new THREE.MeshPhongMaterial({
+            color: 0x0d47a1,
+            transparent: true,
+            opacity: 0.4
+        });
+
+        var roomMaterial = new THREE.MeshPhongMaterial({
+            color: 0x1565c0,
+            transparent: true,
+            opacity: 0.25,
+            side: THREE.DoubleSide
+        });
+
+        var floor = new THREE.Mesh(
+            new THREE.BoxGeometry(14, 0.1, 10),
+            floorMaterial
+        );
+        floor.position.y = -0.05;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        createWall(wallMaterial, 0.1, 3.5, 10, -7, 1.75, 0);
+        createWall(wallMaterial, 0.1, 3.5, 10, 7, 1.75, 0);
+        createWall(wallMaterial, 14, 3.5, 0.1, 0, 1.75, -5);
+        createWall(wallMaterial, 14, 3.5, 0.1, 0, 1.75, 5);
+
+        createWall(wallMaterial, 0.1, 3.5, 5, -2, 1.75, 2.5);
+        createWall(wallMaterial, 7, 3.5, 0.1, -3.5, 1.75, 0);
+        createWall(wallMaterial, 0.1, 3.5, 3, 4, 1.75, 3.5);
+        createWall(wallMaterial, 4, 3.5, 0.1, 6, 1.75, 5);
+
+        createRoomBox(-3.5, 0, -2.5, 7, 3, 5, '客厅');
+        createRoomBox(1, 0, 2.5, 4, 3, 5, '主卧');
+        createRoomBox(-5.5, 0, 2.5, 3.5, 3, 5, '次卧');
+        createRoomBox(5, 0, 4, 2, 3, 2, '卫生间');
+
+        createDoor(-3.5, 0.1, -4.9, 1.5, 2.5, 0.2);
+
+        createLights();
+
+        createMotionSensor();
+    }
+
+    function createWall(material, width, height, depth, x, y, z) {
+        var geometry = new THREE.BoxGeometry(width, height, depth);
+        var wall = new THREE.Mesh(geometry, material);
+        wall.position.set(x, y, z);
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        scene.add(wall);
+        return wall;
+    }
+
+    function createRoomBox(x, y, z, width, height, depth, name) {
+        var geometry = new THREE.BoxGeometry(width, height, depth);
+        var material = new THREE.MeshPhongMaterial({
+            color: 0x1565c0,
+            transparent: true,
+            opacity: 0.15,
+            side: THREE.DoubleSide,
+            wireframe: false
+        });
+        var box = new THREE.Mesh(geometry, material);
+        box.position.set(x, y + height/2, z);
+        scene.add(box);
+
+        var wireframeGeometry = new THREE.WireframeGeometry(geometry);
+        var wireframeMaterial = new THREE.LineBasicMaterial({
+            color: 0x64b5f6,
+            transparent: true,
+            opacity: 0.3
+        });
+        var wireframe = new THREE.LineSegments(wireframeGeometry, wireframeMaterial);
+        wireframe.position.set(x, y + height/2, z);
+        scene.add(wireframe);
+
+        addRoomLabel(name, x, y + 0.1, z);
+    }
+
+    function createDoor(x, y, z, width, height, depth) {
+        var frameGeometry = new THREE.BoxGeometry(width, height, depth);
+        var frameMaterial = new THREE.MeshPhongMaterial({
+            color: 0x5d4037,
+            transparent: true,
+            opacity: 0.6
+        });
+        var frame = new THREE.Mesh(frameGeometry, frameMaterial);
+        frame.position.set(x, y + height/2, z);
+        scene.add(frame);
+    }
+
+    function addRoomLabel(text, x, y, z) {
+        var container = document.getElementById('twin-3d-container');
+        var label = document.createElement('div');
+        label.className = 'twin-room-label';
+        label.textContent = text;
+        container.appendChild(label);
+
+        label.updatePosition = function() {
+            var vector = new THREE.Vector3(x, y + 0.5, z);
+            vector.project(camera);
+            var rect = container.getBoundingClientRect();
+            label.style.left = (vector.x * 0.5 + 0.5) * rect.width + 'px';
+            label.style.top = (-vector.y * 0.5 + 0.5) * rect.height + 'px';
+        };
+    }
+
+    function createLights() {
+        var lightMaterialOff = new THREE.MeshPhongMaterial({ 
+            color: 0x333333,
+            emissive: 0x0a0a0a,
+            shininess: 50
+        });
+
+        var lightMaterialOn = new THREE.MeshPhongMaterial({ 
+            color: 0xffdd44,
+            emissive: 0xffaa00,
+            emissiveIntensity: 1.2,
+            shininess: 100
+        });
+
+        livingRoomLight = createLightSphere(lightMaterialOff, -3.5, 2.5, -2.5);
+        livingRoomLight.userData.materialOff = lightMaterialOff;
+        livingRoomLight.userData.materialOn = lightMaterialOn.clone();
+        
+        var livingRoomPointLight = new THREE.PointLight(0xffdd88, 0, 25);
+        livingRoomPointLight.position.set(-3.5, 2.3, -2.5);
+        livingRoomPointLight.castShadow = true;
+        scene.add(livingRoomPointLight);
+        livingRoomLight.userData.pointLight = livingRoomPointLight;
+
+        var livingRoomGlow = createGlowSphere(-3.5, 2.5, -2.5);
+        livingRoomLight.userData.glow = livingRoomGlow;
+
+        masterBedroomLight = createLightSphere(lightMaterialOff, 1, 2.5, 2.5);
+        masterBedroomLight.userData.materialOff = lightMaterialOff;
+        masterBedroomLight.userData.materialOn = lightMaterialOn.clone();
+        
+        var masterBedroomPointLight = new THREE.PointLight(0xffdd88, 0, 25);
+        masterBedroomPointLight.position.set(1, 2.3, 2.5);
+        masterBedroomPointLight.castShadow = true;
+        scene.add(masterBedroomPointLight);
+        masterBedroomLight.userData.pointLight = masterBedroomPointLight;
+
+        var masterBedroomGlow = createGlowSphere(1, 2.5, 2.5);
+        masterBedroomLight.userData.glow = masterBedroomGlow;
+
+        secondBedroomLight = createLightSphere(lightMaterialOff, -5.5, 2.5, 2.5);
+        secondBedroomLight.userData.materialOff = lightMaterialOff;
+        secondBedroomLight.userData.materialOn = lightMaterialOn.clone();
+        
+        var secondBedroomPointLight = new THREE.PointLight(0xffdd88, 0, 25);
+        secondBedroomPointLight.position.set(-5.5, 2.3, 2.5);
+        secondBedroomPointLight.castShadow = true;
+        scene.add(secondBedroomPointLight);
+        secondBedroomLight.userData.pointLight = secondBedroomPointLight;
+
+        var secondBedroomGlow = createGlowSphere(-5.5, 2.5, 2.5);
+        secondBedroomLight.userData.glow = secondBedroomGlow;
+    }
+
+    function createLightSphere(material, x, y, z) {
+        var geometry = new THREE.SphereGeometry(0.35, 32, 32);
+        var sphere = new THREE.Mesh(geometry, material);
+        sphere.position.set(x, y, z);
+        sphere.castShadow = true;
+        scene.add(sphere);
+        return sphere;
+    }
+
+    function createGlowSphere(x, y, z) {
+        var geometry = new THREE.SphereGeometry(0.6, 32, 32);
+        var material = new THREE.MeshBasicMaterial({ 
+            color: 0xffaa00,
+            transparent: true,
+            opacity: 0
+        });
+        var sphere = new THREE.Mesh(geometry, material);
+        sphere.position.set(x, y, z);
+        scene.add(sphere);
+        return sphere;
+    }
+
+    function createMotionSensor() {
+        var sensorGeom = new THREE.CylinderGeometry(0.12, 0.18, 0.25, 16);
+        var sensorMat = new THREE.MeshPhongMaterial({ color: 0x00ced1 });
+        bathroomMotionSensor = new THREE.Mesh(sensorGeom, sensorMat);
+        bathroomMotionSensor.position.set(5, 2.8, 4);
+        scene.add(bathroomMotionSensor);
+
+        var indicatorGeom = new THREE.SphereGeometry(0.06, 16, 16);
+        var indicatorMat = new THREE.MeshBasicMaterial({ color: 0xff6b6b });
+        var indicator = new THREE.Mesh(indicatorGeom, indicatorMat);
+        indicator.position.set(0, 0.18, 0);
+        bathroomMotionSensor.add(indicator);
+        bathroomMotionSensor.userData.indicator = indicator;
+    }
+
+    function setLightState(lightMesh, isOn) {
+        if (!lightMesh) return;
+        
+        if (lightMesh.userData.pointLight) {
+            lightMesh.userData.pointLight.intensity = isOn ? 8 : 0;
+        }
+        
+        if (isOn) {
+            lightMesh.material = lightMesh.userData.materialOn;
+        } else {
+            lightMesh.material = lightMesh.userData.materialOff;
+        }
+        
+        if (lightMesh.userData.glow) {
+            lightMesh.userData.glow.material.opacity = isOn ? 0.4 : 0;
+        }
+        
+        lightMesh.scale.setScalar(isOn ? 1.1 : 1);
+    }
+
+    function setMotionState(isActive) {
+        if (!bathroomMotionSensor) return;
+        var indicator = bathroomMotionSensor.userData.indicator;
+        if (indicator) {
+            indicator.material.color.setHex(isActive ? 0x00ff00 : 0xff6b6b);
+        }
+        bathroomMotionSensor.userData.isActive = isActive;
+    }
+
+    function parseStatusValue(text, key) {
+        var regex = new RegExp(key + '[=:]\\s*([^|\\s]+)', 'i');
+        var match = text.match(regex);
+        return match ? match[1] : null;
+    }
+
+    function updateDeviceStatus(deviceList) {
+        var ledDevices = [];
+        var motionDevices = [];
+
+        deviceList.forEach(function(device) {
+            var statusText = device.status_summary || '';
+            var rawText = device.raw_status_text || '';
+            var sensorSummary = device.sensor_summary || '';
+            var isOnline = device.online_status === 1;
+
+            if (!isOnline) {
+                return;
+            }
+
+            var hasLED = sensorSummary.includes('LED') || sensorSummary.includes('灯');
+            var hasMotion = sensorSummary.includes('人体') || sensorSummary.includes('PIR');
+
+            if (hasLED) {
+                var ledState = parseStatusValue(statusText, 'LED');
+                var isOn = (ledState === '点亮' || ledState === '开' || ledState === 'on' || ledState === 'ON');
+                if (!isOn) {
+                    isOn = statusText.includes('LED=点亮') || statusText.includes('LED=开');
+                }
+                ledDevices.push({ isOn: isOn });
+            }
+
+            if (hasMotion) {
+                var humanState = parseStatusValue(statusText, 'human');
+                var hasMotionVal = (humanState === '有人' || humanState === 'true' || humanState === '1');
+                if (!hasMotionVal) {
+                    hasMotionVal = statusText.includes('human=有人') || rawText.includes('人体:有人');
+                }
+                motionDevices.push({ hasMotion: hasMotionVal });
+            }
+        });
+
+        console.log('LED设备:', ledDevices.length, ledDevices);
+        console.log('人体设备:', motionDevices.length, motionDevices);
+
+        if (ledDevices.length > 0) {
+            setLightState(livingRoomLight, ledDevices[0].isOn);
+            updateLightUI('living-room', ledDevices[0].isOn, true);
+        } else {
+            setLightState(livingRoomLight, false);
+            updateLightUI('living-room', false, false);
+        }
+
+        if (ledDevices.length > 1) {
+            setLightState(masterBedroomLight, ledDevices[1].isOn);
+            updateLightUI('master-bedroom', ledDevices[1].isOn, true);
+        } else {
+            setLightState(masterBedroomLight, false);
+            updateLightUI('master-bedroom', false, false);
+        }
+
+        if (ledDevices.length > 2) {
+            setLightState(secondBedroomLight, ledDevices[2].isOn);
+            updateLightUI('second-bedroom', ledDevices[2].isOn, true);
+        } else {
+            setLightState(secondBedroomLight, false);
+            updateLightUI('second-bedroom', false, false);
+        }
+
+        var hasAnyMotion = motionDevices.some(function(d) { return d.hasMotion; });
+        setMotionState(hasAnyMotion);
+        updateMotionUI('bathroom-motion', hasAnyMotion);
+    }
+
+    function updateLightUI(id, isOn, isOnline) {
+        var indicator = document.getElementById(id + '-indicator');
+        var statusText = document.getElementById(id + '-status');
+        if (indicator) {
+            if (!isOnline) {
+                indicator.className = 'twin-status-indicator offline';
+            } else if (isOn) {
+                indicator.className = 'twin-status-indicator on';
+            } else {
+                indicator.className = 'twin-status-indicator off';
+            }
+        }
+        if (statusText) {
+            if (!isOnline) {
+                statusText.textContent = '离线';
+            } else if (isOn) {
+                statusText.textContent = '开灯';
+            } else {
+                statusText.textContent = '关灯';
+            }
+        }
+    }
+
+    function updateMotionUI(id, hasMotion) {
+        var indicator = document.getElementById(id + '-indicator');
+        var statusText = document.getElementById(id + '-status');
+        if (indicator) {
+            indicator.className = 'twin-status-indicator ' + (hasMotion ? 'motion-active' : 'motion-inactive');
+        }
+        if (statusText) {
+            statusText.textContent = hasMotion ? '有人' : '无人';
+        }
+    }
+
+    function onWindowResize() {
+        var container = document.getElementById('twin-3d-container');
+        var width = container.clientWidth;
+        var height = container.clientHeight;
+
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+
+        motionPulseTime += 0.05;
+
+        if (bathroomMotionSensor && bathroomMotionSensor.userData.isActive) {
+            var scale = 1 + Math.sin(motionPulseTime) * 0.08;
+            bathroomMotionSensor.scale.set(scale, scale, scale);
+        } else if (bathroomMotionSensor) {
+            bathroomMotionSensor.scale.set(1, 1, 1);
+        }
+
+        var labels = document.querySelectorAll('.twin-room-label');
+        labels.forEach(function(label) {
+            if (label.updatePosition) {
+                label.updatePosition();
+            }
+        });
+
+        renderer.render(scene, camera);
+    }
+
+    function pollDeviceStatus() {
+        fetch('/digital-twin/status')
+            .then(function(response) { return response.json(); })
+            .then(function(data) {
+                if (data.devices) {
+                    updateDeviceStatus(data.devices);
+                }
+            })
+            .catch(function(err) {
+                console.log('获取设备状态失败:', err);
+            });
+    }
+
+    document.getElementById('twin-sync-btn').addEventListener('click', function() {
+        pollDeviceStatus();
+        var btn = this;
+        btn.style.transform = 'scale(0.95)';
+        setTimeout(function() { btn.style.transform = 'scale(1)'; }, 100);
+    });
+
+    // 确保DOM完全加载后再初始化
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(init, 100);
+        });
+    } else {
+        setTimeout(init, 100);
+    }
+
+    if (devices && devices.length > 0) {
+        setTimeout(function() {
+            updateDeviceStatus(devices);
+        }, 200);
+    }
+
+    setInterval(pollDeviceStatus, 3000);
+})();
+</script>
+{% end %}
